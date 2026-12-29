@@ -944,4 +944,42 @@ answerQuestion = function() {
 };
 window.__EBVA_INTELLIGENCE_TEST__ = { decide, KB, getResult };
 </script>
+<!-- R3.7 LOG: question log + one-tap feedback. Added after the approved R3.6 code; nothing above is changed. -->
+<script>
+(function(){
+ var FORM="https://docs.google.com/forms/d/e/1FAIpQLSeoTUglHoIoodqji7VO92FL1WF331Evx4J1uLSr_t8RzG93Pg/formResponse", VER="R3.7";
+ var E={type:"entry.1892316689",device:"entry.177810477",q:"entry.161033153",status:"entry.1609690492",a:"entry.1700833250",fb:"entry.1881999433",ver:"entry.1560551180",key:"entry.2059361069"};
+ var on=true;
+ function dev(){try{var d=localStorage.getItem("ebva_dev");if(!d){d=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8);localStorage.setItem("ebva_dev",d);}return d;}catch(e){return "nostore";}}
+ function clean(t){t=String(t==null?"":t);t=t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g,"[email removed]");t=t.replace(/\d[\d\s\-().]{4,}\d/g,"[number removed]");t=t.replace(/\d{5,}/g,"[number removed]");return t.slice(0,300);}
+ function send(o){if(!on)return;try{var p=new URLSearchParams();p.append(E.type,o.type||"q");p.append(E.device,dev());p.append(E.q,o.q||"");p.append(E.status,o.status||"");p.append(E.a,o.a||"");p.append(E.fb,o.fb||"");p.append(E.ver,VER);p.append(E.key,String(o.q||"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim());fetch(FORM,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:p.toString(),keepalive:true}).catch(function(){});}catch(e){}}
+ function statusOf(q,a){a=String(a||"");if(/^INTELLIGENCE SELECTED:/.test(q))return "PICK";if(/^VERIFIED ANSWER NOT AVAILABLE/i.test(a))return "FALLBACK";if(/^Please select the question/i.test(a))return "OPTIONS";return "ANSWER";}
+ window.logPilotQA=function(question,answer){var q=String(question||"");var st=statusOf(q,answer);q=q.replace(/^INTELLIGENCE SELECTED:\s*/,"");send({type:"q",q:clean(q),a:clean(answer).slice(0,160),status:st});};
+ // ---- feedback buttons ----
+ var css=document.createElement("style");css.textContent=".fbbar{margin-top:14px;padding:11px 14px;background:#F7F9FC;border:1px solid #D5DDE8;border-radius:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px;color:#062B5B}.fbbar b{margin-right:4px}.fbbar button{min-width:0;padding:8px 16px;border-radius:8px;border:2px solid #062B5B;background:#fff;color:#062B5B;font-weight:700;cursor:pointer}.fbbar button:hover{background:#062B5B;color:#fff}.fbthanks{color:#0a6b2d;font-weight:700}.testbanner{background:#B8860B;color:#fff;text-align:center;font-size:13px;font-weight:700;padding:5px}";document.head.appendChild(css);
+ 
+ function finalOf(card){
+   var qe=card.querySelector(".question");var q=qe?qe.textContent:"";
+   var pick=card.querySelector('[id^="int-clarification-"] .answer');
+   if(pick){var pq=pick.parentNode.querySelectorAll("p");var sel="";for(var i=0;i<pq.length;i++){if(/Selected approved question/.test(pq[i].textContent)&&pq[i+1])sel=pq[i+1].textContent;}return {q:sel||q,a:pick.textContent,fin:true};}
+   var ab=card.querySelector(".answer-box .answer");var a=ab?ab.textContent:"";
+   if(!a||/^VERIFIED ANSWER NOT AVAILABLE/i.test(a)||/^Please select the question/i.test(a))return {fin:false};
+   return {q:q,a:a,fin:true};
+ }
+ function refresh(card){
+   var f=finalOf(card),bar=card.querySelector(".fbbar");
+   if(!f.fin){if(bar)bar.remove();return;}
+   var key=f.q+"|"+f.a;
+   if(bar&&bar.getAttribute("data-key")===key)return;
+   if(bar)bar.remove();
+   bar=document.createElement("div");bar.className="fbbar";bar.setAttribute("data-key",key);
+   bar.innerHTML='<b>Was this answer helpful?</b><button type="button" data-v="UP">HELPFUL</button><button type="button" data-v="DOWN">NOT HELPFUL</button>';
+   bar.addEventListener("click",function(ev){var b=ev.target.closest("button");if(!b)return;var v=b.getAttribute("data-v");send({type:"fb",q:clean(f.q),a:clean(f.a).slice(0,160),fb:v});bar.innerHTML='<span class="fbthanks">Thank you for your feedback.</span>';});
+   var ins=card.querySelector(".instruction");if(ins)ins.parentNode.insertBefore(bar,ins);else card.appendChild(bar);
+ }
+ var qb=document.getElementById("q");if(qb&&qb.parentNode){var nt=document.createElement("p");nt.style.cssText="margin:8px 2px 0;font-size:13px;color:#5b6b7b";nt.textContent="Your question is saved without personal details, to make EBVA better.";qb.parentNode.insertBefore(nt,qb.nextSibling);}
+ var h=document.getElementById("history");
+ if(h){var busy=false;new MutationObserver(function(){if(busy)return;busy=true;setTimeout(function(){try{var cs=h.querySelectorAll(".qa-window");for(var i=0;i<cs.length;i++)refresh(cs[i]);}catch(e){}busy=false;},60);}).observe(h,{childList:true,subtree:true});}
+})();
+</script>
 </body></html>
