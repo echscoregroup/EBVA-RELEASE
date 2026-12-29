@@ -994,7 +994,7 @@ window.__EBVA_INTELLIGENCE_TEST__ = { decide, KB, getResult };
  var qw=document.getElementById("questionWindow");
  var card=document.createElement("section");card.className="card topiccard";card.id="topicCard";
  var h='<div class="topicnote"><b>Questions on ECHS CARD, POLYCLINIC, MILITARY HOSPITAL and EMPANELLED HOSPITAL are supported now.</b> Please ask in English, in a complete sentence.</div><p class="prompt">TAP A TOPIC TO SEE QUESTIONS <span class="prompt-note">(or type your question below)</span></p><div class="topics">';
- ORDER.forEach(function(k){h+='<button type="button" class="tbtn" data-k="'+k+'"><span class="ico">'+TITLES[k][0]+'</span><span>'+TITLES[k][1]+'<br><span class="tcount">'+BTN[k].length+' questions</span></span></button>';});
+ ORDER.forEach(function(k){h+='<button type="button" class="tbtn" data-k="'+k+'"><span class="ico">'+TITLES[k][0]+'</span><span>'+TITLES[k][1]+'</span></button>';});
  h+='</div><div id="topicList" class="hidden"></div>';
  card.innerHTML=h;
  if(qw&&qw.parentNode)qw.parentNode.insertBefore(card,qw);
