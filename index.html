@@ -947,7 +947,7 @@ window.__EBVA_INTELLIGENCE_TEST__ = { decide, KB, getResult };
 <!-- R3.7 LOG: question log + one-tap feedback. Added after the approved R3.6 code; nothing above is changed. -->
 <script>
 (function(){
- var FORM="https://docs.google.com/forms/d/e/1FAIpQLSeoTUglHoIoodqji7VO92FL1WF331Evx4J1uLSr_t8RzG93Pg/formResponse", VER="R3.10";
+ var FORM="https://docs.google.com/forms/d/e/1FAIpQLSeoTUglHoIoodqji7VO92FL1WF331Evx4J1uLSr_t8RzG93Pg/formResponse", VER="R3.11";
  var E={type:"entry.1892316689",device:"entry.177810477",q:"entry.161033153",status:"entry.1609690492",a:"entry.1700833250",fb:"entry.1881999433",ver:"entry.1560551180",key:"entry.2059361069"};
  var on=true;
  function dev(){try{var d=localStorage.getItem("ebva_dev");if(!d){d=Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,8);localStorage.setItem("ebva_dev",d);}return d;}catch(e){return "nostore";}}
@@ -1043,6 +1043,74 @@ window.__EBVA_INTELLIGENCE_TEST__ = { decide, KB, getResult };
  var prev=getResult;
  getResult=function(q){if(/[\u0900-\u097F]/.test(q)||HW.test(q))return {a:FALLBACK,source:'FALLBACK'};return prev(q);};
  window.__ebvaHindi=function(q){return /[\u0900-\u097F]/.test(q)||HW.test(q);};
+})();
+</script>
+<!-- R3.11: clue-reading rules, then approved answers from the owner's ANSWERS sheet. -->
+<style>.answer{white-space:pre-line}</style>
+<script>
+(function(){
+ function norm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();}
+ var known=new Set();
+ KB.forEach(function(r){known.add(norm(r.question));});CONTROLLED_QA.forEach(function(r){known.add(norm(r.q));});
+ ECHS_CARD_QA.forEach(function(r){known.add(norm(r.q));});CONTROLLED_NL.forEach(function(r){known.add(norm(r.nl));});
+ var FIX=[[/\breff?err?al\b|\brefferal\b|\breference\b/g,"referral"],[/\breffer\b/g,"refer"],[/\bempann?ell?(ed)?\b|\bempannel\b|\bempanel\b/g,"empanelled"],[/\bmendat[eo]ry\b|\bmandetory\b/g,"mandatory"],[/\bhosp\b/g,"hospital"],[/\bappolo\b/g,"apollo"],[/\bsattus\b|\bstaus\b/g,"status"],[/\bechd\b|\becsh\b/g,"echs"],[/\bayurvedic\b/g,"ayurveda"],[/\bmily\b|\bmiltary\b/g,"military"],[/\b(\d+)\s*(yrs?|years?)\b/g,"$1 years"],[/\b(\d+)(yrs?|years?)\b/g,"$1 years"]];
+ function fix(q){var t=norm(q).replace(/\b(\d+)(yrs|yr)\b/g,"$1 years");FIX.forEach(function(f){t=t.replace(f[0],f[1]);});return t;}
+ var ANY="An ECHS beneficiary can use any ECHS Polyclinic in India for OPD and for a referral.";
+ var EH70="For 70+ Beneficiaries, direct OPD at Empanelled Hospital is available without a Referral.";
+ var EHU="Under Non Emergency Medical condition OPD, Beneficiaries below 70 years must obtain a Referral.";
+ var MH="An eligible beneficiary aged 75 years and above does not require a Polyclinic referral for Military Hospital (MH) Specialist OPD, on the designated Specialist OPD day. Below 75 years, a Polyclinic referral is required (non-emergency).";
+ function has(t,r){return r.test(t);}
+ function rule(q){
+  var t=fix(q);
+  var m=t.match(/\b(\d{2,3}) (?:years|year old)\b/)||t.match(/\b(?:aged|age|i am|am|above|over|at) (\d{2,3})\b/)||t.match(/\b(\d{2,3}) year old\b/);
+  var age=m?+m[1]:0; if(age>110)age=0;
+  var dep=has(t,/\b(dependent|dependant|father|mother|son|daughter)\b/);
+  var eh=has(t,/\bempanelled\b|\beh\b/), mh=has(t,/\bmilitary\b|\bmh\b/);
+  var nonEm=has(t,/\b(not|non)( an?)? emergency\b/), em=has(t,/\bemergency\b/)&&!nonEm;
+  if(has(t,/\b(ayurveda|ayush|homeopathy|unani|siddha|naturopathy)\b/)) return "AYUSH treatment is not covered in EBVA yet. Please see the Treatment - AYUSH videos in my video list on the HH website.";
+  if(has(t,/^(what is|what does|meaning of|full form of)? ?(an? )?esm( mean| stand for)?$/)) return "ESM means Ex-Serviceman.";
+  if(has(t,/\bcard\b/)&&has(t,/\b(ready|status)\b/)&&!has(t,/\b(lost|temporary|slip|block|blocked|claim|validation)\b/)) return "To check the status of your card, please log in to echs.sourceinfosys.com. You can also use the ECHS mobile app.\nWatch my video under the ECHS Card category on my website Helping Hands for ECHS.";
+  if(has(t,/\beye (hospital|treatment)\b/)&&t.split(" ").length<=6) return "For an empanelled eye hospital, use the ECHS mobile app or the CO ECHS website. Both show empanelled hospitals.";
+  if(em&&has(t,/\b(where|which hospital)\b/)&&!has(t,/\b(inform|intimat\w*|claim|reimburs\w*|referral|medicine\w*)\b/)) return "Do not delay. In an emergency you can go directly to an Empanelled Hospital with your ECHS card and get cashless treatment.\n\nIf no Military or Empanelled Hospital is nearby, you may use a private or Government hospital. Pay the bill before discharge, then apply for reimbursement.\n\nFor a non-Empanelled hospital, inform the OIC Polyclinic within 48 hours.";
+  if(has(t,/\bpolyclinic\b/)&&has(t,/\bhospital\b/)&&eh&&has(t,/\b(apollo|is|treatment)\b/)&&has(t,/\b(apollo|[a-z]+ hospital)\b/)&&has(t,/\b(is|under ?go)\b/)&&!has(t,/\b(feedback|complaint|claim|medicine\w*|appointment|emergency|how)\b/)&&has(t,/\bapollo\b/))
+    return "1. You can use any ECHS Polyclinic in India, including one in the city you are visiting, for OPD and a referral.\n2. With the referral you can choose the Empanelled Hospital in that area. Once treatment starts, you cannot change the hospital for that referral.\n3. I cannot confirm that this hospital is empanelled. Please check the ECHS mobile app or CO ECHS website before you travel.";
+  if(has(t,/\b(parent (echs|polyclinic)|member (of )?echs at|echs member at|member at)\b/)&&has(t,/\b(go|show|visit|use)\b/)&&!has(t,/\b(change|appointment|medicine\w*|claim|military|mh|empanelled|emergency|card)\b/)){
+    var a="Yes. "+ANY;
+    if(dep&&age>=25){var s=has(t,/\b(mother|daughter)\b/)?"her":"him";a+="\n\nThe Polyclinic can refer "+s+" to an Empanelled Hospital. As a dependent above 25, "+(s==="her"?"she":"he")+" is not eligible at a Military Hospital except in an emergency.";}
+    return a;}
+  if(age&&!em&&!dep&&has(t,/\b(referral|direct|directly|opd)\b/)&&!has(t,/\b(priority|validation|medical check|yearly|annual|medicine\w*|claim|card|disab\w*|test\w*|admi\w*|surgery)\b/)&&!(has(t,/\bpolyclinic\b/)&&!eh&&!mh&&!has(t,/\bwithout|referral\b/))){
+    var e=(age>=70)?((has(t,/\b(mandatory|compulsory|need|needed|require|required|necessary)\b/)?"No. ":"Yes. ")+EH70):EHU;
+    if(has(t,/\b(above|over|below|under) \d/)) e=(has(t,/\b(below|under) \d/)?EHU:EH70);
+    if(eh&&!mh) return e;
+    if(mh&&!eh) return MH;
+    return "EMPANELLED HOSPITAL: "+EH70+" Below 70 years, you must obtain a Referral (non-emergency).\n\nMILITARY HOSPITAL (Specialist OPD): "+MH;}
+  return null;
+ }
+ var prev=getResult;
+ getResult=function(q){
+  if(window.__ebvaVia||known.has(norm(q))||(window.__ebvaHindi&&window.__ebvaHindi(q)))return prev(q);
+  var a=rule(q); return a?{a:a,source:"R311"}:prev(q);
+ };
+})();
+</script>
+<script>
+(function(){
+ var URL_="https://docs.google.com/spreadsheets/d/e/2PACX-1vTJWTWqTJf6EPX393FgbNyIKwzdigmoxB1O9ilpQgwdeZQ-_JWdPW2Mj38zKY8sW2VfIN_CdRNCq3Lu/pub?gid=1866918892&single=true&output=csv";
+ function norm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();}
+ function csv(t){var R=[],r=[],c="",q=false;for(var i=0;i<t.length;i++){var x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=x;}else if(x==='"')q=true;else if(x===","){r.push(c);c="";}else if(x==="\n"){r.push(c);R.push(r);r=[];c="";}else if(x!=="\r")c+=x;}if(c||r.length){r.push(c);R.push(r);}return R;}
+ var map=new Map();
+ function say(){}
+ function load(text){
+  var R=csv(text.replace(/^\uFEFF/,"")),h=(R[0]||[]).map(norm),qi=h.indexOf("question"),ai=h.indexOf("answer"),li=h.indexOf("live");
+  if(h.indexOf("timestamp")>=0){say("WRONG TAB: this link shows your log. Stop publishing now.",true);return;}
+  if(qi<0||ai<0||li<0){say("Sheet read, but row 1 must say Question, Answer, Live",true);return;}
+  map.clear();R.slice(1).forEach(function(r){if(norm(r[li])==="yes"&&norm(r[qi])&&String(r[ai]||"").trim())map.set(norm(r[qi]),String(r[ai]).trim());});
+  say("Your sheet: "+map.size+" live answer(s) read");
+ }
+ fetch(URL_,{cache:"no-store"}).then(function(x){if(!x.ok)throw 0;return x.text();}).then(load).catch(function(){say("Could not read your sheet",true);});
+ var prev=getResult;
+ getResult=function(q){var a=map.get(norm(q));return a?{a:a,source:"SHEET"}:prev(q);};
+ window.__sheetCount=function(){return map.size;};
 })();
 </script>
 </body></html>
